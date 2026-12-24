@@ -328,11 +328,13 @@
       rrr: '–', runsReq: '–', ballsLeft: '–', status: null, statusClass: '',
     };
     if (st.target != null) {
-      const runsReq = Math.max(st.target - st.score, 0);
+      // Winning score is target + 1 (target = opponent's total)
+      const runsReq = Math.max(st.target + 1 - st.score, 0);
       const ballsLeft = st.totalOvers * 6 - st.balls;
       r.runsReq = runsReq;
       r.ballsLeft = ballsLeft;
       if (runsReq === 0) { r.status = 'Target reached 🎉'; r.statusClass = 'win'; }
+      else if (ballsLeft === 0 && runsReq === 1) { r.status = 'Match tied'; }
       else if (ballsLeft === 0) { r.status = 'Innings over'; r.statusClass = 'lost'; }
       else r.rrr = (runsReq / ballsLeft * 6).toFixed(1);
     }
