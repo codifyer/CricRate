@@ -95,7 +95,7 @@
     background: var(--card); border-radius: var(--radius);
     padding: calc(var(--gap) * .8) 10px;
   }
-  .row .lbl { width: 4em; flex-shrink: 0; color: var(--muted); font-size: .85em; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+  .row .lbl { width: 4em; flex-shrink: 0; color: var(--muted); font-size: .92em; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
   .seg { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .seg button { height: calc(var(--btn-h) * .85); font-weight: 700; }
   .seg button.active { background: var(--accent); color: #1a1a1a; }
@@ -121,7 +121,7 @@
   .ring span { position: relative; font-size: clamp(9px, 1.5vh, 12px); font-weight: 700; font-variant-numeric: tabular-nums; }
   .ring.score { --ring-c: var(--ok); }
   .ring[hidden] { display: none; }
-  .field .sub { font-size: .72em; color: var(--accent-text); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .field .sub { font-size: .8em; color: var(--accent-text); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .x { width: var(--btn-h); height: var(--btn-h); flex-shrink: 0; font-size: 1.1em; color: var(--muted); background: transparent; border: 1px solid var(--line); }
   .plus-ball { height: var(--btn-h); padding: 0 12px; flex-shrink: 0; font-weight: 800; background: var(--accent); color: #1a1a1a; }
 
@@ -149,9 +149,9 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 4px; overflow: hidden;
   }
-  .tile .k { color: var(--muted); font-size: .78em; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; text-align: center; }
+  .tile .k { color: var(--muted); font-size: 1em; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; text-align: center; }
   .tile .v { font-size: clamp(26px, min(7vh, 11vw), 64px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .tile .sub { color: var(--muted); font-size: .8em; font-weight: 600; }
+  .tile .sub { color: var(--muted); font-size: 1.35em; font-weight: 600; }
   .tile.crr .v { color: var(--accent-text); }
   .tiles.no-target .tile.crr .v, .tiles.no-target .tile.proj .v { font-size: clamp(36px, min(11vh, 15vw), 88px); }
   .tiles.no-target .chase { display: none; }
@@ -271,7 +271,7 @@
       <div class="tiles" id="tiles">
         <div class="tile crr"><span class="k">Current RR</span><span class="v" id="oCrr">–</span></div>
         <div class="tile proj"><span class="k">Projected score</span><span class="v" id="oProj">NA</span></div>
-        <div class="tile chase"><span class="k">Required RR</span><span class="v" id="oRrr">–</span></div>
+        <div class="tile chase"><span class="k">Required RR</span><span class="v" id="oRrr">–</span><span class="sub" id="oRrStart"></span></div>
         <div class="tile chase"><span class="k">Runs to win</span><span class="v" id="oRuns">–</span></div>
         <div class="tile chase"><span class="k">Balls left</span><span class="v" id="oBalls">–</span><span class="sub" id="oBallsOvers"></span></div>
         <div class="hint">Set a target to see the chase stats</div>
@@ -366,23 +366,28 @@
     if (total > max) return { err: `Cannot exceed ${S.totalOvers}.0 overs` };
     return { value: total };
   }
+  // Runs per over to 1 dp. Multiply before dividing so equal rates always round the same way
+  // (e.g. 221/120*6 gives 11.0499.. -> 11.0, but 221*6/120 gives 11.05 -> 11.1)
+  const rate = (runs, balls) => (runs * 6 / balls).toFixed(1);
   function calc(st) {
     const r = {
-      crr: st.balls ? (st.score / st.balls * 6).toFixed(1) : '–',
+      crr: st.balls ? rate(st.score, st.balls) : '–',
       // Projected score: final total if the current run rate holds for the full innings
       proj: st.balls && st.score ? String(Math.round(st.score / st.balls * st.totalOvers * 6)) : 'NA',
-      rrr: '–', runsReq: '–', ballsLeft: '–', status: null, statusClass: '',
+      rrr: '–', rrStart: '', runsReq: '–', ballsLeft: '–', status: null, statusClass: '',
     };
     if (st.target != null) {
       // Winning score is target + 1 (target = opponent's total)
       const runsReq = Math.max(st.target + 1 - st.score, 0);
       const ballsLeft = st.totalOvers * 6 - st.balls;
+      // Run rate needed at the start of the chase: winning score over the full innings
+      r.rrStart = rate(st.target + 1, st.totalOvers * 6);
       r.runsReq = runsReq;
       r.ballsLeft = ballsLeft;
       if (runsReq === 0) { r.status = 'Target reached 🎉'; r.statusClass = 'win'; }
       else if (ballsLeft === 0 && runsReq === 1) { r.status = 'Match tied'; }
       else if (ballsLeft === 0) { r.status = 'Innings over'; r.statusClass = 'lost'; }
-      else r.rrr = (runsReq / ballsLeft * 6).toFixed(1);
+      else r.rrr = rate(runsReq, ballsLeft);
     }
     return r;
   }
@@ -431,6 +436,7 @@
     $('oCrr').textContent = r.crr;
     $('oProj').textContent = r.proj;
     $('oRrr').textContent = r.rrr;
+    $('oRrStart').textContent = r.rrStart ? `RR at start: ${r.rrStart}` : '';
     $('oRuns').textContent = r.runsReq;
     $('oBalls').textContent = r.ballsLeft;
     $('oBallsOvers').textContent = typeof r.ballsLeft === 'number' ? `${formatOver(r.ballsLeft)} overs` : '';
