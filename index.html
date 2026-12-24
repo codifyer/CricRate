@@ -159,12 +159,15 @@
   .hint { grid-column: 1 / -1; color: var(--muted); text-align: center; align-self: center; font-size: .9em; }
   .tiles:not(.no-target) .hint { display: none; }
 
-  /* ---------- Side-by-side for tablets / desktop / landscape ---------- */
-  @media (min-width: 768px), (orientation: landscape) {
+  /* ---------- Tablets / desktop: same single-column phone layout, slightly bigger ---------- */
+  @media (min-width: 768px) and (min-height: 501px) {
+    :root { --btn-h: clamp(44px, 6.2vh, 58px); --gap: clamp(8px, 1.3vh, 14px); --fs: clamp(15px, 2vh, 19px); }
+    .app { max-width: 600px; }
+  }
+  /* ---------- Short landscape phones: side-by-side so everything fits ---------- */
+  @media (orientation: landscape) and (max-height: 500px) {
     main { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 1fr; }
     .inputs { justify-content: center; }
-  }
-  @media (orientation: landscape) and (max-height: 500px) {
     :root { --btn-h: clamp(30px, 10vh, 44px); --gap: clamp(4px, 1.2vh, 8px); --fs: 13px; }
     header h1 { font-size: 18px; }
     .runs { gap: 5px; }
