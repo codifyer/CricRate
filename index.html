@@ -351,7 +351,7 @@
     if (balls >= maxBalls()) return 'Innings complete';
     if (balls === 0) return '1st over';
     if (balls % 6 === 0) return `Over ${balls / 6} complete`;
-    return `${ordinal(Math.floor(balls / 6) + 1)} over in progress`;
+    return `${ordinal(Math.floor(balls / 6) + 1)} over`;
   }
   function parseOver(str, max) {
     if (!/^\d{1,2}(\.\d?)?$/.test(str)) return { err: 'Enter like 5.3' };
