@@ -153,9 +153,9 @@
   .tile .v { font-size: clamp(26px, min(7vh, 11vw), 64px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .tile .sub { color: var(--muted); font-size: .8em; font-weight: 600; }
   .tile.crr .v { color: var(--accent-text); }
-  .tiles.no-target .tile.crr { grid-column: 1 / -1; }
-  .tiles.no-target .tile.crr .v { font-size: clamp(40px, min(12vh, 18vw), 96px); }
+  .tiles.no-target .tile.crr .v, .tiles.no-target .tile.proj .v { font-size: clamp(36px, min(11vh, 15vw), 88px); }
   .tiles.no-target .chase { display: none; }
+  .tiles:not(.no-target) .proj { display: none; }
   .hint { grid-column: 1 / -1; color: var(--muted); text-align: center; align-self: center; font-size: .9em; }
   .tiles:not(.no-target) .hint { display: none; }
 
@@ -270,6 +270,7 @@
       <div class="status" id="status" hidden></div>
       <div class="tiles" id="tiles">
         <div class="tile crr"><span class="k">Current RR</span><span class="v" id="oCrr">–</span></div>
+        <div class="tile proj"><span class="k">Projected score</span><span class="v" id="oProj">NA</span></div>
         <div class="tile chase"><span class="k">Required RR</span><span class="v" id="oRrr">–</span></div>
         <div class="tile chase"><span class="k">Runs to win</span><span class="v" id="oRuns">–</span></div>
         <div class="tile chase"><span class="k">Balls left</span><span class="v" id="oBalls">–</span><span class="sub" id="oBallsOvers"></span></div>
@@ -368,6 +369,8 @@
   function calc(st) {
     const r = {
       crr: st.balls ? (st.score / st.balls * 6).toFixed(1) : '–',
+      // Projected score: final total if the current run rate holds for the full innings
+      proj: st.balls && st.score ? String(Math.round(st.score / st.balls * st.totalOvers * 6)) : 'NA',
       rrr: '–', runsReq: '–', ballsLeft: '–', status: null, statusClass: '',
     };
     if (st.target != null) {
@@ -426,6 +429,7 @@
 
     const r = calc(S);
     $('oCrr').textContent = r.crr;
+    $('oProj').textContent = r.proj;
     $('oRrr').textContent = r.rrr;
     $('oRuns').textContent = r.runsReq;
     $('oBalls').textContent = r.ballsLeft;
