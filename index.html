@@ -366,9 +366,9 @@
     if (total > max) return { err: `Cannot exceed ${S.totalOvers}.0 overs` };
     return { value: total };
   }
-  // Runs per over to 1 dp. Multiply before dividing so equal rates always round the same way
-  // (e.g. 221/120*6 gives 11.0499.. -> 11.0, but 221*6/120 gives 11.05 -> 11.1)
-  const rate = (runs, balls) => (runs * 6 / balls).toFixed(1);
+  // Runs per over to 2 dp. Round on integer maths (runs*600/balls is exact at a .5 boundary)
+  // so halves always round up, instead of toFixed misrounding values like 1.005 -> 1.00
+  const rate = (runs, balls) => (Math.round(runs * 600 / balls) / 100).toFixed(2);
   function calc(st) {
     const r = {
       crr: st.balls ? rate(st.score, st.balls) : '–',
@@ -377,11 +377,11 @@
       rrr: '–', rrStart: '', runsReq: '–', ballsLeft: '–', status: null, statusClass: '',
     };
     if (st.target != null) {
-      // Winning score is target + 1 (target = opponent's total)
-      const runsReq = Math.max(st.target + 1 - st.score, 0);
+      // Target is the winning score (opponent's total + 1)
+      const runsReq = Math.max(st.target - st.score, 0);
       const ballsLeft = st.totalOvers * 6 - st.balls;
-      // Run rate needed at the start of the chase: winning score over the full innings
-      r.rrStart = rate(st.target + 1, st.totalOvers * 6);
+      // Run rate needed at the start of the chase: target over the full innings
+      r.rrStart = rate(st.target, st.totalOvers * 6);
       r.runsReq = runsReq;
       r.ballsLeft = ballsLeft;
       if (runsReq === 0) { r.status = 'Target reached 🎉'; r.statusClass = 'win'; }
@@ -417,11 +417,11 @@
     fOver.querySelector('.sub').textContent = overLabel(S.balls);
     setField(fScore, S.score);
 
-    // Progress rings: overs = balls bowled / innings balls; score = score / winning score (target + 1)
+    // Progress rings: overs = balls bowled / innings balls; score = score / target
     setRing($('rOver'), S.balls / maxBalls() * 100);
     const rScore = $('rScore');
     rScore.hidden = S.target == null;
-    if (S.target != null) setRing(rScore, S.score / (S.target + 1) * 100);
+    if (S.target != null) setRing(rScore, S.score / S.target * 100);
 
     const full = S.balls >= maxBalls();
     $('plusBall').disabled = full;
