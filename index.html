@@ -72,6 +72,19 @@
   }
   .field .val { font-size: 1.35em; font-weight: 800; line-height: 1.1; }
   .field .val.placeholder { color: var(--muted); font-weight: 500; font-size: 1em; }
+  .field { position: relative; }
+  .field:has(.ring:not([hidden])) { padding-right: calc(var(--btn-h) * .9 + 12px); }
+  .ring {
+    --p: 0; --ring-c: var(--accent);
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: calc(var(--btn-h) * .86); height: calc(var(--btn-h) * .86); border-radius: 50%;
+    background: conic-gradient(var(--ring-c) calc(var(--p) * 1%), var(--line) 0);
+    display: grid; place-items: center;
+  }
+  .ring::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: var(--bg); }
+  .ring span { position: relative; font-size: clamp(9px, 1.5vh, 12px); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ring.score { --ring-c: var(--ok); }
+  .ring[hidden] { display: none; }
   .field .sub { font-size: .72em; color: var(--accent); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .x { width: var(--btn-h); height: var(--btn-h); flex-shrink: 0; font-size: 1.1em; color: var(--muted); background: transparent; border: 1px solid var(--line); }
   .plus-ball { height: var(--btn-h); padding: 0 12px; flex-shrink: 0; font-weight: 800; background: var(--accent); color: #1a1a1a; }
@@ -185,7 +198,7 @@
 
       <div class="row">
         <span class="lbl">Over</span>
-        <button class="field" id="fOver" aria-label="Set current over"><span class="val"></span><span class="sub"></span></button>
+        <button class="field" id="fOver" aria-label="Set current over"><span class="val"></span><span class="sub"></span><span class="ring" id="rOver" aria-hidden="true"><span></span></span></button>
         <button class="x" data-clear="over" aria-label="Clear current over">✕</button>
         <button class="plus-ball" id="plusBall" aria-label="Add one ball">+1b</button>
       </div>
@@ -193,7 +206,7 @@
       <div class="row score-block">
         <div style="display:flex;align-items:center;gap:8px;width:100%">
           <span class="lbl">Score</span>
-          <button class="field" id="fScore" aria-label="Set current score"><span class="val"></span></button>
+          <button class="field" id="fScore" aria-label="Set current score"><span class="val"></span><span class="ring score" id="rScore" aria-hidden="true" hidden><span></span></span></button>
           <button class="x" data-clear="score" aria-label="Clear score">✕</button>
         </div>
         <div class="runs">
@@ -336,6 +349,12 @@
     v.classList.toggle('placeholder', text == null);
   }
 
+  function setRing(el, pct) {
+    const p = Math.round(pct);
+    el.style.setProperty('--p', Math.min(100, Math.max(0, p)));
+    el.querySelector('span').textContent = p + '%';
+  }
+
   function render() {
     document.querySelectorAll('[data-overs]').forEach(b =>
       b.classList.toggle('active', Number(b.dataset.overs) === S.totalOvers));
@@ -344,6 +363,12 @@
     setField(fOver, formatOver(S.balls));
     fOver.querySelector('.sub').textContent = overLabel(S.balls);
     setField(fScore, S.score);
+
+    // Progress rings: overs = balls bowled / innings balls; score = score / winning score (target + 1)
+    setRing($('rOver'), S.balls / maxBalls() * 100);
+    const rScore = $('rScore');
+    rScore.hidden = S.target == null;
+    if (S.target != null) setRing(rScore, S.score / (S.target + 1) * 100);
 
     const full = S.balls >= maxBalls();
     $('plusBall').disabled = full;
