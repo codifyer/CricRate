@@ -82,6 +82,8 @@
   .runs button.four { background: #1d4ed8; }
   .runs button.six { background: #7c3aed; }
   .runs button.extra { background: #92400e; }
+  .runs button { -webkit-touch-callout: none; }
+  .runs button.lp-flash { outline: 3px solid var(--accent); outline-offset: 1px; }
 
   /* ---------- Results ---------- */
   .results { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
@@ -346,7 +348,9 @@
     const full = S.balls >= maxBalls();
     $('plusBall').disabled = full;
     document.querySelectorAll('[data-runs]').forEach(b => {
-      b.disabled = full || S.score + Number(b.dataset.runs) > MAX_SCORE;
+      const n = Number(b.dataset.runs);
+      // +1..+6 stay enabled at innings end: a long press can still add overthrow runs
+      b.disabled = (n === 0 && full) || S.score + n > MAX_SCORE;
     });
     document.querySelectorAll('[data-extra]').forEach(b => { b.disabled = S.score + 1 > MAX_SCORE; });
 
@@ -389,12 +393,43 @@
     if (S.balls < maxBalls()) { S.balls++; commit(); }
   });
 
-  document.querySelectorAll('[data-runs]').forEach(b => b.addEventListener('click', () => {
-    if (S.balls >= maxBalls()) return;
-    S.score = Math.min(MAX_SCORE, S.score + Number(b.dataset.runs));
-    S.balls++;
-    commit();
-  }));
+  // Tap: add runs + one ball. Long press (+1..+6): add runs only, no ball
+  // (e.g. runs off a no-ball, overthrows).
+  const LONG_PRESS_MS = 500;
+  document.querySelectorAll('[data-runs]').forEach(b => {
+    const n = Number(b.dataset.runs);
+    let timer = null, longFired = false;
+    const cancel = () => { clearTimeout(timer); timer = null; };
+
+    if (n > 0) {
+      b.title = `Tap: +${n} and 1 ball · Long press: +${n} runs only`;
+      b.addEventListener('pointerdown', e => {
+        if (b.disabled || e.button > 0) return;
+        longFired = false;
+        cancel();
+        timer = setTimeout(() => {
+          timer = null;
+          longFired = true;
+          S.score = Math.min(MAX_SCORE, S.score + n);
+          commit();
+          if (navigator.vibrate) navigator.vibrate(40);
+          b.classList.add('lp-flash');
+          setTimeout(() => b.classList.remove('lp-flash'), 300);
+          toast(`+${n} runs added (no ball counted)`);
+        }, LONG_PRESS_MS);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, cancel));
+      b.addEventListener('contextmenu', e => e.preventDefault());
+    }
+
+    b.addEventListener('click', () => {
+      if (longFired) { longFired = false; return; }   // swallow click after a long press
+      if (S.balls >= maxBalls()) { toast('Innings complete – long press to add runs only'); return; }
+      S.score = Math.min(MAX_SCORE, S.score + n);
+      S.balls++;
+      commit();
+    });
+  });
 
   document.querySelectorAll('[data-extra]').forEach(b => b.addEventListener('click', () => {
     S.score = Math.min(MAX_SCORE, S.score + 1);
