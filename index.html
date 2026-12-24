@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b1f16">
+<title>CricRate</title>
+<style>
+  :root {
+    --bg: #0b1f16;
+    --card: #123326;
+    --card2: #1a4532;
+    --line: #24563f;
+    --accent: #f5c518;
+    --text: #eaf5ee;
+    --muted: #9fb9aa;
+    --danger: #ff6b6b;
+    --ok: #4ade80;
+    --gap: clamp(5px, 1.2vh, 12px);
+    --radius: 12px;
+    --btn-h: clamp(36px, 6.2vh, 52px);
+    --fs: clamp(13px, 2vh, 17px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    height: 100vh; height: 100dvh;
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: var(--fs);
+    -webkit-tap-highlight-color: transparent;
+    user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  button {
+    font: inherit; color: inherit; border: 0; cursor: pointer;
+    background: var(--card2); border-radius: 10px;
+  }
+  button:active:not(:disabled) { transform: scale(.96); }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .app {
+    height: 100%; max-width: 960px; margin: 0 auto;
+    padding: var(--gap) calc(var(--gap) + env(safe-area-inset-right)) calc(var(--gap) + env(safe-area-inset-bottom)) calc(var(--gap) + env(safe-area-inset-left));
+    display: grid; grid-template-rows: auto 1fr; gap: var(--gap);
+  }
+  header { display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: clamp(18px, 3vh, 26px); font-weight: 800; letter-spacing: .5px; }
+  header h1 span { color: var(--accent); }
+  .btn-clear-all { padding: 6px 12px; background: transparent; border: 1px solid var(--danger); color: var(--danger); font-size: .85em; font-weight: 600; }
+
+  main { display: grid; grid-template-rows: auto 1fr; gap: var(--gap); min-height: 0; }
+
+  /* ---------- Inputs ---------- */
+  .inputs { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
+  .row {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--card); border-radius: var(--radius);
+    padding: calc(var(--gap) * .8) 10px;
+  }
+  .row > .lbl { width: 4.6em; flex-shrink: 0; color: var(--muted); font-size: .85em; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+  .seg { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .seg button { height: calc(var(--btn-h) * .85); font-weight: 700; }
+  .seg button.active { background: var(--accent); color: #1a1a1a; }
+
+  .field {
+    flex: 1; min-width: 0; height: var(--btn-h);
+    background: var(--bg); border: 1px solid var(--line);
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+    padding: 0 12px; text-align: left;
+  }
+  .field .val { font-size: 1.35em; font-weight: 800; line-height: 1.1; }
+  .field .val.placeholder { color: var(--muted); font-weight: 500; font-size: 1em; }
+  .field .sub { font-size: .72em; color: var(--accent); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .x { width: var(--btn-h); height: var(--btn-h); flex-shrink: 0; font-size: 1.1em; color: var(--muted); background: transparent; border: 1px solid var(--line); }
+  .plus-ball { height: var(--btn-h); padding: 0 12px; flex-shrink: 0; font-weight: 800; background: var(--accent); color: #1a1a1a; }
+
+  .score-block { flex-direction: column; align-items: stretch; gap: var(--gap); }
+  .runs { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; }
+  .runs button { height: var(--btn-h); font-weight: 800; font-size: 1em; padding: 0; }
+  .runs button.four { background: #1d4ed8; }
+  .runs button.six { background: #7c3aed; }
+  .runs button.extra { background: #92400e; }
+
+  /* ---------- Results ---------- */
+  .results { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
+  .status {
+    text-align: center; font-weight: 700; padding: calc(var(--gap) * .8);
+    border-radius: var(--radius); background: var(--card); color: var(--accent);
+  }
+  .status.win { background: #14532d; color: var(--ok); }
+  .status.lost { background: #4c1d1d; color: var(--danger); }
+  .tiles { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: var(--gap); }
+  .tile {
+    background: var(--card); border-radius: var(--radius); min-height: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 4px; overflow: hidden;
+  }
+  .tile .k { color: var(--muted); font-size: .78em; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; text-align: center; }
+  .tile .v { font-size: clamp(26px, min(7vh, 11vw), 64px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .tile.crr .v { color: var(--accent); }
+  .tiles.no-target .tile.crr { grid-column: 1 / -1; }
+  .tiles.no-target .tile.crr .v { font-size: clamp(40px, min(12vh, 18vw), 96px); }
+  .tiles.no-target .chase { display: none; }
+  .hint { grid-column: 1 / -1; color: var(--muted); text-align: center; align-self: center; font-size: .9em; }
+  .tiles:not(.no-target) .hint { display: none; }
+
+  /* ---------- Side-by-side for tablets / desktop / landscape ---------- */
+  @media (min-width: 768px), (orientation: landscape) {
+    main { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+    .inputs { justify-content: center; }
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    :root { --btn-h: clamp(30px, 10vh, 44px); --gap: clamp(4px, 1.2vh, 8px); --fs: 13px; }
+    header h1 { font-size: 18px; }
+    .runs { grid-template-columns: repeat(9, 1fr); gap: 3px; }
+  }
+  @media (max-height: 640px) and (orientation: portrait) {
+    :root { --btn-h: clamp(34px, 6.4vh, 44px); --gap: 5px; }
+  }
+
+  /* ---------- Modals ---------- */
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.65);
+    display: none; align-items: center; justify-content: center; z-index: 10;
+    padding: 8px;
+  }
+  .modal.open { display: flex; }
+  .sheet {
+    width: min(360px, 94vw); max-height: 100%;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: clamp(10px, 2vh, 16px); display: flex; flex-direction: column; gap: clamp(6px, 1.2vh, 10px);
+  }
+  .sheet h2 { font-size: 1em; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .kp-display {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+    font-size: clamp(26px, 5vh, 38px); font-weight: 800; text-align: right;
+    padding: 4px 12px; min-height: 1.5em; font-variant-numeric: tabular-nums;
+  }
+  .kp-display.placeholder { color: var(--muted); font-weight: 500; }
+  .kp-err { color: var(--danger); font-size: .8em; min-height: 1.2em; }
+  .kp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .kp-grid button { height: clamp(36px, 8vh, 58px); font-size: 1.3em; font-weight: 700; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .actions button { height: clamp(36px, 6vh, 48px); font-weight: 700; }
+  .actions .primary { background: var(--accent); color: #1a1a1a; }
+  .actions .danger { background: var(--danger); color: #1a1a1a; }
+  .confirm-text { line-height: 1.4; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px);
+    background: #000c; color: var(--text); padding: 8px 14px; border-radius: 10px;
+    font-size: .85em; opacity: 0; pointer-events: none; transition: .25s; z-index: 20; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Cric<span>Rate</span></h1>
+    <button class="btn-clear-all" id="clearAll">Clear All</button>
+  </header>
+
+  <main>
+    <section class="inputs">
+      <div class="row">
+        <span class="lbl">Overs</span>
+        <div class="seg" role="group" aria-label="Total overs">
+          <button data-overs="20">20</button>
+          <button data-overs="50">50</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <span class="lbl">Target</span>
+        <button class="field" id="fTarget" aria-label="Set target"><span class="val"></span></button>
+        <button class="x" data-clear="target" aria-label="Clear target">✕</button>
+      </div>
+
+      <div class="row">
+        <span class="lbl">Over</span>
+        <button class="field" id="fOver" aria-label="Set current over"><span class="val"></span><span class="sub"></span></button>
+        <button class="x" data-clear="over" aria-label="Clear current over">✕</button>
+        <button class="plus-ball" id="plusBall" aria-label="Add one ball">+1b</button>
+      </div>
+
+      <div class="row score-block">
+        <div style="display:flex;align-items:center;gap:8px;width:100%">
+          <span class="lbl">Score</span>
+          <button class="field" id="fScore" aria-label="Set current score"><span class="val"></span></button>
+          <button class="x" data-clear="score" aria-label="Clear score">✕</button>
+        </div>
+        <div class="runs">
+          <button data-runs="0">+0</button>
+          <button data-runs="1">+1</button>
+          <button data-runs="2">+2</button>
+          <button data-runs="3">+3</button>
+          <button data-runs="4" class="four">+4</button>
+          <button data-runs="5">+5</button>
+          <button data-runs="6" class="six">+6</button>
+          <button data-extra="wd" class="extra">wd</button>
+          <button data-extra="nb" class="extra">nb</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="results">
+      <div class="status" id="status" hidden></div>
+      <div class="tiles" id="tiles">
+        <div class="tile crr"><span class="k">Current RR</span><span class="v" id="oCrr">–</span></div>
+        <div class="tile chase"><span class="k">Required RR</span><span class="v" id="oRrr">–</span></div>
+        <div class="tile chase"><span class="k">Runs to win</span><span class="v" id="oRuns">–</span></div>
+        <div class="tile chase"><span class="k">Balls left</span><span class="v" id="oBalls">–</span></div>
+        <div class="hint">Set a target to see the chase stats</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Keypad popup -->
+<div class="modal" id="kpModal" role="dialog" aria-modal="true" aria-labelledby="kpTitle">
+  <div class="sheet">
+    <h2 id="kpTitle">Enter value</h2>
+    <div class="kp-display" id="kpDisplay"></div>
+    <div class="kp-err" id="kpErr"></div>
+    <div class="kp-grid">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="." id="kpDot">.</button><button data-k="0">0</button><button data-k="back" aria-label="Backspace">⌫</button>
+    </div>
+    <div class="actions">
+      <button id="kpCancel">Cancel</button>
+      <button id="kpOk" class="primary">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm popup -->
+<div class="modal" id="cfModal" role="dialog" aria-modal="true" aria-labelledby="cfTitle">
+  <div class="sheet">
+    <h2 id="cfTitle">Clear all?</h2>
+    <p class="confirm-text">This resets overs, target, current over and score.</p>
+    <div class="actions">
+      <button id="cfCancel">Cancel</button>
+      <button id="cfOk" class="danger">Clear All</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- State ----------
+  const KEY = 'cricrate.v1';
+  const DEFAULTS = { totalOvers: 20, target: null, balls: 0, score: 0 };
+  const MAX_SCORE = 999;
+
+  const clampInt = (v, lo, hi) => Math.min(hi, Math.max(lo, Number.isInteger(v) ? v : lo));
+
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && (s.totalOvers === 20 || s.totalOvers === 50)) {
+        return {
+          totalOvers: s.totalOvers,
+          target: Number.isInteger(s.target) && s.target >= 1 && s.target <= 500 ? s.target : null,
+          balls: clampInt(s.balls, 0, s.totalOvers * 6),
+          score: clampInt(s.score, 0, MAX_SCORE),
+        };
+      }
+    } catch (e) { /* ignore corrupt storage */ }
+    return { ...DEFAULTS };
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ }
+  }
+
+  let S = load();
+
+  // ---------- Pure helpers ----------
+  const maxBalls = () => S.totalOvers * 6;
+  const formatOver = b => `${Math.floor(b / 6)}.${b % 6}`;
+  function ordinal(n) {
+    const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
+  function overLabel(balls) {
+    if (balls >= maxBalls()) return 'Innings complete';
+    if (balls === 0) return '1st over';
+    if (balls % 6 === 0) return `Over ${balls / 6} complete`;
+    return `${ordinal(Math.floor(balls / 6) + 1)} over in progress`;
+  }
+  function parseOver(str, max) {
+    if (!/^\d{1,2}(\.\d?)?$/.test(str)) return { err: 'Enter like 5.3' };
+    const [o, b] = str.split('.');
+    const bi = b ? Number(b) : 0;
+    if (bi > 5) return { err: 'Balls after the dot must be 0–5' };
+    const total = Number(o) * 6 + bi;
+    if (total > max) return { err: `Cannot exceed ${S.totalOvers}.0 overs` };
+    return { value: total };
+  }
+  function calc(st) {
+    const r = {
+      crr: st.balls ? (st.score / st.balls * 6).toFixed(1) : '–',
+      rrr: '–', runsReq: '–', ballsLeft: '–', status: null, statusClass: '',
+    };
+    if (st.target != null) {
+      const runsReq = Math.max(st.target - st.score, 0);
+      const ballsLeft = st.totalOvers * 6 - st.balls;
+      r.runsReq = runsReq;
+      r.ballsLeft = ballsLeft;
+      if (runsReq === 0) { r.status = 'Target reached 🎉'; r.statusClass = 'win'; }
+      else if (ballsLeft === 0) { r.status = 'Innings over'; r.statusClass = 'lost'; }
+      else {
+        r.rrr = (runsReq / ballsLeft * 6).toFixed(1);
+        r.status = `Need ${runsReq} off ${ballsLeft} ball${ballsLeft === 1 ? '' : 's'}`;
+      }
+    }
+    return r;
+  }
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const fTarget = $('fTarget'), fOver = $('fOver'), fScore = $('fScore');
+
+  function setField(el, text, placeholder) {
+    const v = el.querySelector('.val');
+    v.textContent = text ?? placeholder;
+    v.classList.toggle('placeholder', text == null);
+  }
+
+  function render() {
+    document.querySelectorAll('[data-overs]').forEach(b =>
+      b.classList.toggle('active', Number(b.dataset.overs) === S.totalOvers));
+
+    setField(fTarget, S.target, 'Tap to set (optional)');
+    setField(fOver, formatOver(S.balls));
+    fOver.querySelector('.sub').textContent = overLabel(S.balls);
+    setField(fScore, S.score);
+
+    const full = S.balls >= maxBalls();
+    $('plusBall').disabled = full;
+    document.querySelectorAll('[data-runs]').forEach(b => {
+      b.disabled = full || S.score + Number(b.dataset.runs) > MAX_SCORE;
+    });
+    document.querySelectorAll('[data-extra]').forEach(b => { b.disabled = S.score + 1 > MAX_SCORE; });
+
+    const r = calc(S);
+    $('oCrr').textContent = r.crr;
+    $('oRrr').textContent = r.rrr;
+    $('oRuns').textContent = r.runsReq;
+    $('oBalls').textContent = r.ballsLeft;
+    $('tiles').classList.toggle('no-target', S.target == null);
+
+    const st = $('status');
+    st.hidden = !r.status;
+    st.textContent = r.status || '';
+    st.className = 'status ' + r.statusClass;
+  }
+
+  function commit() { save(); render(); }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  // ---------- Actions ----------
+  document.querySelectorAll('[data-overs]').forEach(b => b.addEventListener('click', () => {
+    S.totalOvers = Number(b.dataset.overs);
+    if (S.balls > maxBalls()) {
+      S.balls = maxBalls();
+      toast(`Current over adjusted to ${formatOver(S.balls)}`);
+    }
+    commit();
+  }));
+
+  $('plusBall').addEventListener('click', () => {
+    if (S.balls < maxBalls()) { S.balls++; commit(); }
+  });
+
+  document.querySelectorAll('[data-runs]').forEach(b => b.addEventListener('click', () => {
+    if (S.balls >= maxBalls()) return;
+    S.score = Math.min(MAX_SCORE, S.score + Number(b.dataset.runs));
+    S.balls++;
+    commit();
+  }));
+
+  document.querySelectorAll('[data-extra]').forEach(b => b.addEventListener('click', () => {
+    S.score = Math.min(MAX_SCORE, S.score + 1);
+    commit();
+  }));
+
+  document.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => {
+    const f = b.dataset.clear;
+    if (f === 'target') S.target = null;
+    if (f === 'over') S.balls = 0;
+    if (f === 'score') S.score = 0;
+    commit();
+  }));
+
+  // ---------- Keypad popup ----------
+  const kpModal = $('kpModal'), kpDisplay = $('kpDisplay'), kpErr = $('kpErr'), kpOk = $('kpOk'), kpDot = $('kpDot');
+  const FIELDS = {
+    target: { title: 'Target (1–500)', maxLen: 3, current: () => S.target == null ? '' : String(S.target) },
+    over:   { title: 'Current over (e.g. 5.3)', maxLen: 4, current: () => formatOver(S.balls) },
+    score:  { title: 'Current score', maxLen: 3, current: () => String(S.score) },
+  };
+  let kp = null; // { field, buf }
+
+  function validate(field, buf) {
+    if (buf === '') return { err: '' };
+    if (field === 'over') return parseOver(buf, maxBalls());
+    const n = Number(buf);
+    if (field === 'target') {
+      return n >= 1 && n <= 500 ? { value: n } : { err: 'Target must be between 1 and 500' };
+    }
+    return n >= 0 && n <= MAX_SCORE ? { value: n } : { err: `Score must be 0–${MAX_SCORE}` };
+  }
+
+  function renderKp() {
+    const cfg = FIELDS[kp.field];
+    const empty = kp.buf === '';
+    kpDisplay.textContent = empty ? (cfg.current() || '0') : kp.buf;
+    kpDisplay.classList.toggle('placeholder', empty);
+    const v = validate(kp.field, kp.buf);
+    kpErr.textContent = v.err || '';
+    kpOk.disabled = empty || v.value === undefined;
+  }
+
+  function openKeypad(field) {
+    kp = { field, buf: '' };
+    $('kpTitle').textContent = FIELDS[field].title;
+    kpDot.disabled = field !== 'over';
+    kpModal.classList.add('open');
+    renderKp();
+  }
+  function closeKeypad() { kp = null; kpModal.classList.remove('open'); }
+
+  function press(k) {
+    if (!kp) return;
+    const cfg = FIELDS[kp.field];
+    let b = kp.buf;
+    if (k === 'back') b = b.slice(0, -1);
+    else if (k === '.') {
+      if (kp.field !== 'over' || b.includes('.')) return;
+      b = (b || '0') + '.';
+    } else {
+      if (b.length >= cfg.maxLen) return;
+      if (kp.field === 'over') {
+        const [o, ball] = b.split('.');
+        if (ball !== undefined && ball.length >= 1) return;     // one digit after dot
+        if (ball === undefined && o.length >= 2) return;         // max 2-digit overs
+      }
+      b = (b === '0' ? '' : b) + k;                               // drop leading zero
+    }
+    kp.buf = b;
+    renderKp();
+  }
+
+  function confirmKp() {
+    if (!kp) return;
+    const v = validate(kp.field, kp.buf);
+    if (v.value === undefined) return;
+    if (kp.field === 'target') S.target = v.value;
+    if (kp.field === 'over') S.balls = v.value;
+    if (kp.field === 'score') S.score = v.value;
+    closeKeypad();
+    commit();
+  }
+
+  fTarget.addEventListener('click', () => openKeypad('target'));
+  fOver.addEventListener('click', () => openKeypad('over'));
+  fScore.addEventListener('click', () => openKeypad('score'));
+  kpModal.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => press(b.dataset.k)));
+  kpOk.addEventListener('click', confirmKp);
+  $('kpCancel').addEventListener('click', closeKeypad);
+  kpModal.addEventListener('click', e => { if (e.target === kpModal) closeKeypad(); });
+
+  // ---------- Clear All ----------
+  const cfModal = $('cfModal');
+  const closeConfirm = () => cfModal.classList.remove('open');
+  $('clearAll').addEventListener('click', () => cfModal.classList.add('open'));
+  $('cfCancel').addEventListener('click', closeConfirm);
+  $('cfOk').addEventListener('click', () => {
+    S = { ...DEFAULTS };
+    try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+    closeConfirm();
+    render();
+    toast('All inputs cleared');
+  });
+  cfModal.addEventListener('click', e => { if (e.target === cfModal) closeConfirm(); });
+
+  // ---------- Keyboard (desktop) ----------
+  document.addEventListener('keydown', e => {
+    if (kp) {
+      if (/^\d$/.test(e.key)) press(e.key);
+      else if (e.key === '.') press('.');
+      else if (e.key === 'Backspace') press('back');
+      else if (e.key === 'Enter') confirmKp();
+      else if (e.key === 'Escape') closeKeypad();
+      else return;
+      e.preventDefault();
+    } else if (cfModal.classList.contains('open')) {
+      if (e.key === 'Escape') closeConfirm();
+      else if (e.key === 'Enter') $('cfOk').click();
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
