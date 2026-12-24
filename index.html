@@ -130,7 +130,9 @@
   .runs button { height: calc(var(--btn-h) * 1.15); font-weight: 800; font-size: 1.25em; padding: 0; }
   .runs button.four { background: #1d4ed8; color: #fff; }
   .runs button.six { background: #7c3aed; color: #fff; }
-  .runs button.extra { background: #92400e; color: #fff; }
+  .runs button.extra { background: #92400e; color: #fff; font-size: 1em; }
+  .runs button.extra { line-height: 1.1; padding: 0 2px; }
+  .runs button.undo { font-size: 1em; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 4px; }
   .row, .tile, .status { box-shadow: var(--shadow); }
   .runs button { -webkit-touch-callout: none; }
   .runs button.lp-flash { outline: 3px solid var(--accent); outline-offset: 1px; }
@@ -146,9 +148,12 @@
   .tiles { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: var(--gap); }
   .tile {
     background: var(--card); border-radius: var(--radius); min-height: 0;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    display: grid; grid-template-rows: 1fr auto 1fr; justify-items: center;
     padding: 4px; overflow: hidden;
   }
+  .tile .k { grid-row: 1; align-self: end; }
+  .tile .v { grid-row: 2; }
+  .tile .sub { grid-row: 3; align-self: start; }
   .tile .k { color: var(--muted); font-size: 1em; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; text-align: center; }
   .tile .v { font-size: clamp(26px, min(7vh, 11vw), 64px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .tile .sub { color: var(--muted); font-size: 1.35em; font-weight: 600; }
@@ -198,12 +203,13 @@
   .kp-display.placeholder { color: var(--muted); font-weight: 500; }
   .kp-err { color: var(--danger); font-size: .8em; min-height: 1.2em; }
   .kp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .kp-grid button { height: clamp(36px, 8vh, 58px); font-size: 1.3em; font-weight: 700; }
+  .kp-grid button { height: clamp(36px, 8vh, 58px); font-size: 1.625em; font-weight: 700; }
   .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .actions button { height: clamp(36px, 6vh, 48px); font-weight: 700; }
   .actions .primary { background: var(--accent); color: #1a1a1a; }
   .actions .danger { background: var(--danger); color: #1a1a1a; }
   .confirm-text { line-height: 1.4; }
+  .xt-cancel { height: clamp(36px, 6vh, 48px); font-weight: 700; }
 
   .toast {
     position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px);
@@ -260,8 +266,9 @@
           <button data-runs="4" class="four">+4</button>
           <button data-runs="5">+5</button>
           <button data-runs="6" class="six">+6</button>
-          <button data-extra="wd" class="extra">wd</button>
-          <button data-extra="nb" class="extra">nb</button>
+          <button data-extra class="extra" aria-label="Wide or no-ball: add 1 run, no ball">wd/nb</button>
+          <button id="extraRuns" class="extra" aria-label="Wide or no-ball plus runs">wd/nb +runs</button>
+          <button id="undo" class="undo" aria-label="Undo"><span aria-hidden="true">↶</span>Undo</button>
         </div>
       </div>
     </section>
@@ -296,6 +303,18 @@
       <button id="kpCancel">Cancel</button>
       <button id="kpOk" class="primary">OK</button>
     </div>
+  </div>
+</div>
+
+<!-- Wide / no-ball runs popup -->
+<div class="modal" id="xtModal" role="dialog" aria-modal="true" aria-labelledby="xtTitle">
+  <div class="sheet">
+    <h2 id="xtTitle">Runs to add to wide/no-ball</h2>
+    <div class="kp-grid">
+      <button data-xt="1">+1</button><button data-xt="2">+2</button><button data-xt="3">+3</button>
+      <button data-xt="4">+4</button><button data-xt="5">+5</button><button data-xt="6">+6</button>
+    </div>
+    <button id="xtCancel" class="xt-cancel">Cancel</button>
   </div>
 </div>
 
@@ -343,6 +362,13 @@
   }
 
   let S = load();
+
+  // One-level undo for the nine scoring buttons. Holds over/score from just
+  // before the last scoring action; null when there is nothing to undo.
+  // Not persisted, so it starts disabled after a reload.
+  let undoSnap = null;
+  const snapshot = label => { undoSnap = { balls: S.balls, score: S.score, label }; };
+  const clearUndo = () => { undoSnap = null; };
 
   // ---------- Pure helpers ----------
   const maxBalls = () => S.totalOvers * 6;
@@ -412,7 +438,7 @@
     document.querySelectorAll('[data-overs]').forEach(b =>
       b.classList.toggle('active', Number(b.dataset.overs) === S.totalOvers));
 
-    setField(fTarget, S.target, 'Tap to set (optional)');
+    setField(fTarget, S.target, 'Tap to set');
     setField(fOver, formatOver(S.balls));
     fOver.querySelector('.sub').textContent = overLabel(S.balls);
     setField(fScore, S.score);
@@ -431,6 +457,9 @@
       b.disabled = (n === 0 && full) || S.score + n > MAX_SCORE;
     });
     document.querySelectorAll('[data-extra]').forEach(b => { b.disabled = S.score + 1 > MAX_SCORE; });
+    $('extraRuns').disabled = S.score + 2 > MAX_SCORE;
+    $('undo').disabled = !undoSnap;
+    document.querySelectorAll('[data-xt]').forEach(b => { b.disabled = S.score + 1 + Number(b.dataset.xt) > MAX_SCORE; });
 
     const r = calc(S);
     $('oCrr').textContent = r.crr;
@@ -464,13 +493,14 @@
     S.totalOvers = Number(b.dataset.overs);
     if (S.balls > maxBalls()) {
       S.balls = maxBalls();
+      clearUndo();
       toast(`Current over adjusted to ${formatOver(S.balls)}`);
     }
     commit();
   }));
 
   $('plusBall').addEventListener('click', () => {
-    if (S.balls < maxBalls()) { S.balls++; commit(); }
+    if (S.balls < maxBalls()) { S.balls++; clearUndo(); commit(); }
   });
 
   // Tap: add runs + one ball. Long press (+1..+6): add runs only, no ball
@@ -490,6 +520,7 @@
         timer = setTimeout(() => {
           timer = null;
           longFired = true;
+          snapshot(`+${n} runs`);
           S.score = Math.min(MAX_SCORE, S.score + n);
           commit();
           if (navigator.vibrate) navigator.vibrate(40);
@@ -505,6 +536,7 @@
     b.addEventListener('click', () => {
       if (longFired) { longFired = false; return; }   // swallow click after a long press
       if (S.balls >= maxBalls()) { toast('Innings complete – long press to add runs only'); return; }
+      snapshot(`+${n}`);
       S.score = Math.min(MAX_SCORE, S.score + n);
       S.balls++;
       commit();
@@ -512,17 +544,46 @@
   });
 
   document.querySelectorAll('[data-extra]').forEach(b => b.addEventListener('click', () => {
+    snapshot('wd/nb');
     S.score = Math.min(MAX_SCORE, S.score + 1);
     commit();
   }));
 
+  // wd/nb + runs: 1 extra run plus the chosen runs, no ball counted
+  const xtModal = $('xtModal');
+  const isXtOpen = () => xtModal.classList.contains('open');
+  const closeXt = () => xtModal.classList.remove('open');
+  $('extraRuns').addEventListener('click', () => xtModal.classList.add('open'));
+  function addExtraRuns(n) {
+    if (S.score + 1 + n > MAX_SCORE) return;
+    snapshot(`wd/nb + ${n}`);
+    S.score += 1 + n;
+    closeXt();
+    commit();
+    toast(`wd/nb + ${n}: ${1 + n} runs added (no ball counted)`);
+  }
+  xtModal.querySelectorAll('[data-xt]').forEach(b => b.addEventListener('click', () => addExtraRuns(Number(b.dataset.xt))));
+  $('xtCancel').addEventListener('click', closeXt);
+  xtModal.addEventListener('click', e => { if (e.target === xtModal) closeXt(); });
+
   document.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => {
     const f = b.dataset.clear;
     if (f === 'target') S.target = null;
-    if (f === 'over') S.balls = 0;
-    if (f === 'score') S.score = 0;
+    if (f === 'over' && S.balls !== 0) { S.balls = 0; clearUndo(); }
+    if (f === 'score' && S.score !== 0) { S.score = 0; clearUndo(); }
     commit();
   }));
+
+  $('undo').addEventListener('click', () => {
+    if (!undoSnap) return;
+    const { balls, score, label } = undoSnap;
+    const msg = `Undid ${label} (${formatOver(S.balls)} → ${formatOver(balls)}, ${S.score} → ${score})`;
+    S.balls = balls;
+    S.score = score;
+    clearUndo();
+    commit();
+    toast(msg);
+  });
 
   // ---------- Keypad popup ----------
   const kpModal = $('kpModal'), kpDisplay = $('kpDisplay'), kpErr = $('kpErr'), kpOk = $('kpOk'), kpDot = $('kpDot');
@@ -588,8 +649,8 @@
     const v = validate(kp.field, kp.buf);
     if (v.value === undefined) return;
     if (kp.field === 'target') S.target = v.value;
-    if (kp.field === 'over') S.balls = v.value;
-    if (kp.field === 'score') S.score = v.value;
+    if (kp.field === 'over' && S.balls !== v.value) { S.balls = v.value; clearUndo(); }
+    if (kp.field === 'score' && S.score !== v.value) { S.score = v.value; clearUndo(); }
     closeKeypad();
     commit();
   }
@@ -609,6 +670,7 @@
   $('cfCancel').addEventListener('click', closeConfirm);
   $('cfOk').addEventListener('click', () => {
     S = { ...DEFAULTS };
+    clearUndo();
     try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
     closeConfirm();
     render();
@@ -626,6 +688,9 @@
       else if (e.key === 'Escape') closeKeypad();
       else return;
       e.preventDefault();
+    } else if (isXtOpen()) {
+      if (/^[1-6]$/.test(e.key)) addExtraRuns(Number(e.key));
+      else if (e.key === 'Escape') closeXt();
     } else if (cfModal.classList.contains('open')) {
       if (e.key === 'Escape') closeConfirm();
       else if (e.key === 'Enter') $('cfOk').click();
