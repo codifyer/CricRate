@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b1f16">
 <title>CricRate</title>
+<script>
+  // Apply saved theme (or system preference) before first paint
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('cricrate.theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
 <style>
   :root {
     --bg: #0b1f16;
@@ -16,11 +25,36 @@
     --muted: #9fb9aa;
     --danger: #ff6b6b;
     --ok: #4ade80;
+    --accent-text: var(--accent);
+    --win-bg: #14532d;
+    --lost-bg: #4c1d1d;
+    --backdrop: rgba(0,0,0,.65);
+    --shadow: none;
+    color-scheme: dark;
     --gap: clamp(5px, 1.2vh, 12px);
     --radius: 12px;
     --btn-h: clamp(36px, 6.2vh, 52px);
     --fs: clamp(13px, 2vh, 17px);
   }
+  :root[data-theme="light"] {
+    --bg: #eef3ef;
+    --card: #ffffff;
+    --card2: #e3ece6;
+    --line: #c5d6cb;
+    --accent: #f5c518;
+    --accent-text: #9a6700;
+    --text: #12261c;
+    --muted: #5a7365;
+    --danger: #d32f2f;
+    --ok: #15803d;
+    --win-bg: #dcfce7;
+    --lost-bg: #fee2e2;
+    --backdrop: rgba(15,30,22,.45);
+    --shadow: 0 1px 3px rgba(0,0,0,.08);
+    color-scheme: light;
+  }
+  :root[data-theme="light"] .field, :root[data-theme="light"] .kp-display { background: #f7faf8; }
+  :root[data-theme="light"] .ring:not(.score) { --ring-c: #d4a106; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; }
   body {
@@ -47,7 +81,9 @@
   }
   header { display: flex; justify-content: space-between; align-items: center; }
   header h1 { font-size: clamp(18px, 3vh, 26px); font-weight: 800; letter-spacing: .5px; }
-  header h1 span { color: var(--accent); }
+  header h1 span { color: var(--accent-text); }
+  .hdr-actions { display: flex; gap: 8px; align-items: center; }
+  .btn-theme { width: 34px; height: 34px; padding: 0; font-size: 1.05em; background: transparent; border: 1px solid var(--line); line-height: 1; }
   .btn-clear-all { padding: 6px 12px; background: transparent; border: 1px solid var(--danger); color: var(--danger); font-size: .85em; font-weight: 600; }
 
   main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; gap: var(--gap); min-height: 0; min-width: 0; }
@@ -85,16 +121,17 @@
   .ring span { position: relative; font-size: clamp(9px, 1.5vh, 12px); font-weight: 700; font-variant-numeric: tabular-nums; }
   .ring.score { --ring-c: var(--ok); }
   .ring[hidden] { display: none; }
-  .field .sub { font-size: .72em; color: var(--accent); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .field .sub { font-size: .72em; color: var(--accent-text); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .x { width: var(--btn-h); height: var(--btn-h); flex-shrink: 0; font-size: 1.1em; color: var(--muted); background: transparent; border: 1px solid var(--line); }
   .plus-ball { height: var(--btn-h); padding: 0 12px; flex-shrink: 0; font-weight: 800; background: var(--accent); color: #1a1a1a; }
 
   .score-block { flex-direction: column; align-items: stretch; gap: var(--gap); }
   .runs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
   .runs button { height: calc(var(--btn-h) * 1.15); font-weight: 800; font-size: 1.25em; padding: 0; }
-  .runs button.four { background: #1d4ed8; }
-  .runs button.six { background: #7c3aed; }
-  .runs button.extra { background: #92400e; }
+  .runs button.four { background: #1d4ed8; color: #fff; }
+  .runs button.six { background: #7c3aed; color: #fff; }
+  .runs button.extra { background: #92400e; color: #fff; }
+  .row, .tile, .status { box-shadow: var(--shadow); }
   .runs button { -webkit-touch-callout: none; }
   .runs button.lp-flash { outline: 3px solid var(--accent); outline-offset: 1px; }
 
@@ -102,10 +139,10 @@
   .results { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; min-width: 0; }
   .status {
     text-align: center; font-weight: 700; padding: calc(var(--gap) * .8);
-    border-radius: var(--radius); background: var(--card); color: var(--accent);
+    border-radius: var(--radius); background: var(--card); color: var(--accent-text);
   }
-  .status.win { background: #14532d; color: var(--ok); }
-  .status.lost { background: #4c1d1d; color: var(--danger); }
+  .status.win { background: var(--win-bg); color: var(--ok); }
+  .status.lost { background: var(--lost-bg); color: var(--danger); }
   .tiles { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: var(--gap); }
   .tile {
     background: var(--card); border-radius: var(--radius); min-height: 0;
@@ -115,7 +152,7 @@
   .tile .k { color: var(--muted); font-size: .78em; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; text-align: center; }
   .tile .v { font-size: clamp(26px, min(7vh, 11vw), 64px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .tile .sub { color: var(--muted); font-size: .8em; font-weight: 600; }
-  .tile.crr .v { color: var(--accent); }
+  .tile.crr .v { color: var(--accent-text); }
   .tiles.no-target .tile.crr { grid-column: 1 / -1; }
   .tiles.no-target .tile.crr .v { font-size: clamp(40px, min(12vh, 18vw), 96px); }
   .tiles.no-target .chase { display: none; }
@@ -139,7 +176,7 @@
 
   /* ---------- Modals ---------- */
   .modal {
-    position: fixed; inset: 0; background: rgba(0,0,0,.65);
+    position: fixed; inset: 0; background: var(--backdrop);
     display: none; align-items: center; justify-content: center; z-index: 10;
     padding: 8px;
   }
@@ -167,7 +204,7 @@
 
   .toast {
     position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px);
-    background: #000c; color: var(--text); padding: 8px 14px; border-radius: 10px;
+    background: #000c; color: #fff; padding: 8px 14px; border-radius: 10px;
     font-size: .85em; opacity: 0; pointer-events: none; transition: .25s; z-index: 20; white-space: nowrap;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -177,7 +214,10 @@
 <div class="app">
   <header>
     <h1>Cric<span>Rate</span></h1>
-    <button class="btn-clear-all" id="clearAll">Clear All</button>
+    <div class="hdr-actions">
+      <button class="btn-theme" id="themeToggle" aria-label="Toggle dark / light mode"></button>
+      <button class="btn-clear-all" id="clearAll">Clear All</button>
+    </div>
   </header>
 
   <main>
@@ -578,6 +618,22 @@
       else if (e.key === 'Enter') $('cfOk').click();
     }
   });
+
+  // ---------- Theme ----------
+  const THEME_KEY = 'cricrate.theme';
+  const themeBtn = $('themeToggle');
+  function applyTheme(t) {
+    document.documentElement.dataset.theme = t;
+    themeBtn.textContent = t === 'dark' ? '☀️' : '🌙';
+    themeBtn.title = t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+    document.querySelector('meta[name="theme-color"]').content = t === 'dark' ? '#0b1f16' : '#eef3ef';
+  }
+  themeBtn.addEventListener('click', () => {
+    const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* ignore */ }
+    applyTheme(t);
+  });
+  applyTheme(document.documentElement.dataset.theme || 'dark');
 
   render();
 })();
