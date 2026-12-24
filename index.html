@@ -77,8 +77,8 @@
   .plus-ball { height: var(--btn-h); padding: 0 12px; flex-shrink: 0; font-weight: 800; background: var(--accent); color: #1a1a1a; }
 
   .score-block { flex-direction: column; align-items: stretch; gap: var(--gap); }
-  .runs { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; }
-  .runs button { height: var(--btn-h); font-weight: 800; font-size: 1em; padding: 0; }
+  .runs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .runs button { height: calc(var(--btn-h) * 1.15); font-weight: 800; font-size: 1.25em; padding: 0; }
   .runs button.four { background: #1d4ed8; }
   .runs button.six { background: #7c3aed; }
   .runs button.extra { background: #92400e; }
@@ -99,6 +99,7 @@
   }
   .tile .k { color: var(--muted); font-size: .78em; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; text-align: center; }
   .tile .v { font-size: clamp(26px, min(7vh, 11vw), 64px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .tile .sub { color: var(--muted); font-size: .8em; font-weight: 600; }
   .tile.crr .v { color: var(--accent); }
   .tiles.no-target .tile.crr { grid-column: 1 / -1; }
   .tiles.no-target .tile.crr .v { font-size: clamp(40px, min(12vh, 18vw), 96px); }
@@ -114,7 +115,8 @@
   @media (orientation: landscape) and (max-height: 500px) {
     :root { --btn-h: clamp(30px, 10vh, 44px); --gap: clamp(4px, 1.2vh, 8px); --fs: 13px; }
     header h1 { font-size: 18px; }
-    .runs { grid-template-columns: repeat(9, 1fr); gap: 3px; }
+    .runs { gap: 5px; }
+    .runs button { height: var(--btn-h); }
   }
   @media (max-height: 640px) and (orientation: portrait) {
     :root { --btn-h: clamp(34px, 6.4vh, 44px); --gap: 5px; }
@@ -212,7 +214,7 @@
         <div class="tile crr"><span class="k">Current RR</span><span class="v" id="oCrr">–</span></div>
         <div class="tile chase"><span class="k">Required RR</span><span class="v" id="oRrr">–</span></div>
         <div class="tile chase"><span class="k">Runs to win</span><span class="v" id="oRuns">–</span></div>
-        <div class="tile chase"><span class="k">Balls left</span><span class="v" id="oBalls">–</span></div>
+        <div class="tile chase"><span class="k">Balls left</span><span class="v" id="oBalls">–</span><span class="sub" id="oBallsOvers"></span></div>
         <div class="hint">Set a target to see the chase stats</div>
       </div>
     </section>
@@ -317,10 +319,7 @@
       r.ballsLeft = ballsLeft;
       if (runsReq === 0) { r.status = 'Target reached 🎉'; r.statusClass = 'win'; }
       else if (ballsLeft === 0) { r.status = 'Innings over'; r.statusClass = 'lost'; }
-      else {
-        r.rrr = (runsReq / ballsLeft * 6).toFixed(1);
-        r.status = `Need ${runsReq} off ${ballsLeft} ball${ballsLeft === 1 ? '' : 's'}`;
-      }
+      else r.rrr = (runsReq / ballsLeft * 6).toFixed(1);
     }
     return r;
   }
@@ -356,6 +355,7 @@
     $('oRrr').textContent = r.rrr;
     $('oRuns').textContent = r.runsReq;
     $('oBalls').textContent = r.ballsLeft;
+    $('oBallsOvers').textContent = typeof r.ballsLeft === 'number' ? `${formatOver(r.ballsLeft)} overs` : '';
     $('tiles').classList.toggle('no-target', S.target == null);
 
     const st = $('status');
