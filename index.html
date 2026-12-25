@@ -122,6 +122,37 @@
   .ring.score { --ring-c: var(--ok); }
   .ring[hidden] { display: none; }
   .field .sub { font-size: .8em; color: var(--accent-text); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  /* ---------- Add feedback: floating +N chip and value pop ---------- */
+  #fScore { --flash-c: var(--ok); }
+  #fOver { --flash-c: var(--accent-text); }
+  .field .val { transform-origin: left center; }
+  .field.bump { animation: flash-glow .45s ease-out; }
+  .field.bump .val { animation: val-pop .35s ease-out; }
+  .field .delta {
+    position: absolute; top: 50%; right: calc(var(--btn-h) * .86 + 14px);
+    padding: 1px 8px; border-radius: 999px; pointer-events: none;
+    font-size: .95em; font-weight: 800; line-height: 1.4; white-space: nowrap;
+    color: var(--flash-c); background: var(--card); border: 1px solid currentColor;
+    animation: delta-float 1.5s ease-out forwards;
+  }
+  #fScore:has(.ring[hidden]) .delta { right: 10px; }
+  .field .delta.neg { color: var(--danger); }
+  @keyframes delta-float {
+    0%   { opacity: 0; transform: translateY(-50%); }
+    15%  { opacity: 1; }
+    70%  { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-170%); }
+  }
+  @keyframes val-pop { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.18); } }
+  @keyframes flash-glow {
+    0%   { border-color: var(--flash-c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--flash-c) 45%, transparent); }
+    100% { border-color: var(--line); box-shadow: 0 0 0 0 transparent; }
+  }
+  @keyframes delta-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .field.bump .val { animation: none; }
+    .field .delta { animation: delta-fade 1.5s ease-out forwards; transform: translateY(-50%); }
+  }
   .x { width: var(--btn-h); height: var(--btn-h); flex-shrink: 0; font-size: 1.1em; color: var(--muted); background: transparent; border: 1px solid var(--line); }
   .plus-ball { height: var(--btn-h); padding: 0 12px; flex-shrink: 0; font-weight: 800; background: var(--accent); color: #1a1a1a; }
 
@@ -497,6 +528,28 @@
     toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
   }
 
+  // Brief visual feedback on a field: value pop + border glow + floating delta chip
+  function flash(el, text, neg) {
+    el.classList.remove('bump');
+    void el.offsetWidth;            // restart the animation on rapid repeat taps
+    el.classList.add('bump');
+    const d = document.createElement('span');
+    d.className = 'delta' + (neg ? ' neg' : '');
+    d.setAttribute('aria-hidden', 'true');
+    d.textContent = text;
+    d.addEventListener('animationend', () => d.remove());
+    el.appendChild(d);
+  }
+  [fOver, fScore].forEach(el => el.addEventListener('animationend', e => {
+    if (e.target === el) el.classList.remove('bump');
+  }));
+  const signed = n => (n > 0 ? '+' : '−') + Math.abs(n);
+  function feedback(prevBalls, prevScore) {
+    const dr = S.score - prevScore, db = S.balls - prevBalls;
+    if (dr) flash(fScore, signed(dr), dr < 0);
+    if (db) flash(fOver, signed(db) + 'b', db < 0);
+  }
+
   // ---------- Actions ----------
   function setOvers(n) {
     S.totalOvers = n;
@@ -510,7 +563,7 @@
   document.querySelectorAll('[data-overs]').forEach(b => b.addEventListener('click', () => setOvers(Number(b.dataset.overs))));
 
   $('plusBall').addEventListener('click', () => {
-    if (S.balls < maxBalls()) { S.balls++; clearUndo(); commit(); }
+    if (S.balls < maxBalls()) { S.balls++; clearUndo(); commit(); feedback(S.balls - 1, S.score); }
   });
 
   // Tap: add runs + one ball. Long press (+1..+6): add runs only, no ball
@@ -531,8 +584,10 @@
           timer = null;
           longFired = true;
           snapshot(`+${n} runs`);
+          const ps = S.score;
           S.score = Math.min(MAX_SCORE, S.score + n);
           commit();
+          feedback(S.balls, ps);
           if (navigator.vibrate) navigator.vibrate(40);
           b.classList.add('lp-flash');
           setTimeout(() => b.classList.remove('lp-flash'), 300);
@@ -547,16 +602,20 @@
       if (longFired) { longFired = false; return; }   // swallow click after a long press
       if (S.balls >= maxBalls()) { toast('Innings complete – long press to add runs only'); return; }
       snapshot(`+${n}`);
+      const pb = S.balls, ps = S.score;
       S.score = Math.min(MAX_SCORE, S.score + n);
       S.balls++;
       commit();
+      feedback(pb, ps);
     });
   });
 
   document.querySelectorAll('[data-extra]').forEach(b => b.addEventListener('click', () => {
     snapshot('wd/nb');
+    const ps = S.score;
     S.score = Math.min(MAX_SCORE, S.score + 1);
     commit();
+    feedback(S.balls, ps);
   }));
 
   // wd/nb + runs: 1 extra run plus the chosen runs, no ball counted
@@ -570,6 +629,7 @@
     S.score += 1 + n;
     closeXt();
     commit();
+    feedback(S.balls, S.score - 1 - n);
     toast(`wd/nb + ${n}: ${1 + n} runs added (no ball counted)`);
   }
   xtModal.querySelectorAll('[data-xt]').forEach(b => b.addEventListener('click', () => addExtraRuns(Number(b.dataset.xt))));
@@ -588,10 +648,12 @@
     if (!undoSnap) return;
     const { balls, score, label } = undoSnap;
     const msg = `Undid ${label} (${formatOver(S.balls)} → ${formatOver(balls)}, ${S.score} → ${score})`;
+    const pb = S.balls, ps = S.score;
     S.balls = balls;
     S.score = score;
     clearUndo();
     commit();
+    feedback(pb, ps);
     toast(msg);
   });
 
