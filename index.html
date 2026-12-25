@@ -96,7 +96,7 @@
     padding: calc(var(--gap) * .8) 10px;
   }
   .row .lbl { width: 4em; flex-shrink: 0; color: var(--muted); font-size: .92em; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
-  .seg { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .seg { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
   .seg button { height: calc(var(--btn-h) * .85); font-weight: 700; }
   .seg button.active { background: var(--accent); color: #1a1a1a; }
 
@@ -133,6 +133,7 @@
   .runs button.extra { background: #92400e; color: #fff; font-size: 1em; }
   .runs button.extra { line-height: 1.1; padding: 0 2px; }
   .runs button.undo { font-size: 1em; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .runs button.undo { background: #475569; color: #fff; }
   .row, .tile, .status { box-shadow: var(--shadow); }
   .runs button { -webkit-touch-callout: none; }
   .runs button.lp-flash { outline: 3px solid var(--accent); outline-offset: 1px; }
@@ -236,6 +237,7 @@
         <div class="seg" role="group" aria-label="Total overs">
           <button data-overs="20">20</button>
           <button data-overs="50">50</button>
+          <button id="oversCustom" aria-label="Custom overs">Custom</button>
         </div>
       </div>
 
@@ -310,6 +312,7 @@
 <div class="modal" id="xtModal" role="dialog" aria-modal="true" aria-labelledby="xtTitle">
   <div class="sheet">
     <h2 id="xtTitle">Runs to add to wide/no-ball</h2>
+    <p class="confirm-text">(This is in addition to 1 run for wide/no-ball)</p>
     <div class="kp-grid">
       <button data-xt="1">+1</button><button data-xt="2">+2</button><button data-xt="3">+3</button>
       <button data-xt="4">+4</button><button data-xt="5">+5</button><button data-xt="6">+6</button>
@@ -346,7 +349,7 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && (s.totalOvers === 20 || s.totalOvers === 50)) {
+      if (s && Number.isInteger(s.totalOvers) && s.totalOvers >= 1 && s.totalOvers <= 50) {
         return {
           totalOvers: s.totalOvers,
           target: Number.isInteger(s.target) && s.target >= 1 && s.target <= 500 ? s.target : null,
@@ -420,7 +423,9 @@
 
   // ---------- DOM ----------
   const $ = id => document.getElementById(id);
-  const fTarget = $('fTarget'), fOver = $('fOver'), fScore = $('fScore');
+  const fTarget = $('fTarget'), fOver = $('fOver'), fScore = $('fScore'), oversCustom = $('oversCustom');
+  const isPreset = n => n === 20 || n === 50;
+  let lastCustom = null; // last custom overs value, shown on the Custom button
 
   function setField(el, text, placeholder) {
     const v = el.querySelector('.val');
@@ -437,6 +442,10 @@
   function render() {
     document.querySelectorAll('[data-overs]').forEach(b =>
       b.classList.toggle('active', Number(b.dataset.overs) === S.totalOvers));
+    const custom = !isPreset(S.totalOvers);
+    if (custom) lastCustom = S.totalOvers;
+    oversCustom.classList.toggle('active', custom);
+    oversCustom.textContent = lastCustom ? `${lastCustom} ✎` : 'Custom';
 
     setField(fTarget, S.target, 'Tap to set');
     setField(fOver, formatOver(S.balls));
@@ -489,15 +498,16 @@
   }
 
   // ---------- Actions ----------
-  document.querySelectorAll('[data-overs]').forEach(b => b.addEventListener('click', () => {
-    S.totalOvers = Number(b.dataset.overs);
+  function setOvers(n) {
+    S.totalOvers = n;
     if (S.balls > maxBalls()) {
       S.balls = maxBalls();
       clearUndo();
       toast(`Current over adjusted to ${formatOver(S.balls)}`);
     }
     commit();
-  }));
+  }
+  document.querySelectorAll('[data-overs]').forEach(b => b.addEventListener('click', () => setOvers(Number(b.dataset.overs))));
 
   $('plusBall').addEventListener('click', () => {
     if (S.balls < maxBalls()) { S.balls++; clearUndo(); commit(); }
@@ -591,6 +601,7 @@
     target: { title: 'Target (1–500)', maxLen: 3, current: () => S.target == null ? '' : String(S.target) },
     over:   { title: 'Current over (e.g. 5.3)', maxLen: 4, current: () => formatOver(S.balls) },
     score:  { title: 'Current score', maxLen: 3, current: () => String(S.score) },
+    overs:  { title: 'Custom overs (1–50)', maxLen: 2, current: () => String(lastCustom ?? S.totalOvers) },
   };
   let kp = null; // { field, buf }
 
@@ -598,6 +609,9 @@
     if (buf === '') return { err: '' };
     if (field === 'over') return parseOver(buf, maxBalls());
     const n = Number(buf);
+    if (field === 'overs') {
+      return n >= 1 && n <= 50 ? { value: n } : { err: 'Overs must be between 1 and 50' };
+    }
     if (field === 'target') {
       return n >= 1 && n <= 500 ? { value: n } : { err: 'Target must be between 1 and 500' };
     }
@@ -648,6 +662,7 @@
     if (!kp) return;
     const v = validate(kp.field, kp.buf);
     if (v.value === undefined) return;
+    if (kp.field === 'overs') { closeKeypad(); setOvers(v.value); return; }
     if (kp.field === 'target') S.target = v.value;
     if (kp.field === 'over' && S.balls !== v.value) { S.balls = v.value; clearUndo(); }
     if (kp.field === 'score' && S.score !== v.value) { S.score = v.value; clearUndo(); }
@@ -658,6 +673,8 @@
   fTarget.addEventListener('click', () => openKeypad('target'));
   fOver.addEventListener('click', () => openKeypad('over'));
   fScore.addEventListener('click', () => openKeypad('score'));
+  // Custom overs: tap opens the keypad. Entering 20 or 50 just selects that preset.
+  oversCustom.addEventListener('click', () => openKeypad('overs'));
   kpModal.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => press(b.dataset.k)));
   kpOk.addEventListener('click', confirmKp);
   $('kpCancel').addEventListener('click', closeKeypad);
@@ -670,6 +687,7 @@
   $('cfCancel').addEventListener('click', closeConfirm);
   $('cfOk').addEventListener('click', () => {
     S = { ...DEFAULTS };
+    lastCustom = null;
     clearUndo();
     try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
     closeConfirm();
